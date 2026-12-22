@@ -1,6 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
+		<!-- Roslyn components must be netstandard2.0; override the multi-targeting from src/Directory.Build.props. -->
+		<TargetFrameworks></TargetFrameworks>
+		<TargetFramework>netstandard2.0</TargetFramework>
 		<EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
 		<IsRoslynComponent>true</IsRoslynComponent>
 		<IncludeBuildOutput>false</IncludeBuildOutput>
@@ -12,15 +15,24 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.9.0">
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+        <!-- Must stay <= the Roslyn version shipped in the SDK used to build consumers
+             (SDK 11.0.101 ships Roslyn 5.12.0); a newer reference makes csc refuse to
+             load the generator (CS9057) and nothing gets generated. -->
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     </ItemGroup>
 
     <ItemGroup>
         <None Include="$(OutputPath)\$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Analyzer release tracking (RS2008): record new/changed rule IDs here. -->
+        <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+        <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
     </ItemGroup>
 
 </Project>

@@ -8,7 +8,7 @@ jobs:
     
     strategy:
       matrix: 
-        mongodb-version: ['7.0', '8.0']
+        mongodb-version: ['7.0', '8.0', '9.0']
     
     steps:
       - uses: actions/checkout@v4
@@ -16,11 +16,11 @@ jobs:
       - name: Setup .NET ${{ matrix.dotnet-version }}.x
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '11.x'
           cache: false
           
       - name: Start MongoDB
-        uses: supercharge/mongodb-github-action@1.12.0
+        uses: supercharge/mongodb-github-action@1.12.1
         with:
           mongodb-version: ${{ matrix.mongodb-version }}
           mongodb-username: mongoadmin
