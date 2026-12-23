@@ -43,8 +43,10 @@ jobs:
         if: ${{ always() }}
         
   publish:
-    runs-on: ubuntu-latest
+    # The Sign CLI only runs on Windows
+    runs-on: windows-latest
     needs: build-test
+    if: github.ref == 'refs/heads/master'
     permissions:
       contents: read
       id-token: write
@@ -55,7 +57,9 @@ jobs:
       - name: Setup .NET ${{ matrix.dotnet-version }}.x
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.x'
+          dotnet-version: |
+            10.x
+            11.x
           cache: false
 
       - name: Build
@@ -64,6 +68,32 @@ jobs:
       - name: Pack
         run: dotnet pack FmiSrl.MongoDbContext.sln --configuration Release -o out
         
+      - name: Install Sign CLI
+        run: dotnet tool install sign --version 0.9.1-beta.26608.1 --tool-path "${{ runner.temp }}/sign"
+
+      - name: Log in to Azure
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+
+      - name: Sign packages
+        run: >
+          & "${{ runner.temp }}/sign/sign" code azure-key-vault "*.nupkg"
+          --base-directory "${{ github.workspace }}/out"
+          --publisher-name "FMI S.r.l."
+          --description "FmiSrl.MongoDbContext"
+          --description-url "https://github.com/fmisrl/mongo-dbcontext"
+          --timestamp-url "http://timestamp.digicert.com"
+          --azure-credential-type azure-cli
+          --azure-key-vault-url "https://codesigningfmi.vault.azure.net/"
+          --azure-key-vault-certificate CodeSigning2027
+
+      - name: Verify package signatures
+        shell: bash
+        run: dotnet nuget verify out/*.nupkg --all --certificate-fingerprint B13FF1B7B5F46D75F44BC500165FED679349BEF7E9D515D5E26A4641F46EF742
+
       - name: Log in to NuGet (trusted publishing)
         id: nuget-login
         uses: NuGet/login@v1
@@ -71,7 +101,9 @@ jobs:
           user: ${{ secrets.NUGET_USER }}
 
       - name: Upload to Nuget
+        shell: bash
         run: dotnet nuget push out/*.nupkg -k ${{ steps.nuget-login.outputs.NUGET_API_KEY }} -s https://api.nuget.org/v3/index.json
         
       - name: Upload to GPR
+        shell: bash
         run: dotnet nuget push out/*.nupkg -k ${{ secrets.GITHUB_TOKEN }} -s https://nuget.pkg.github.com/fmisrl/index.json
